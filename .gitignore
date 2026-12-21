@@ -1,3 +1,12 @@
 # Python files to ignore
 __pycache__/
 *.pyc
+dist/
+archive.json
+.feed-chrome/
+.venv/
+hidden.json
+posts.json
+archive.tmp
+hidden.tmp
+.env
