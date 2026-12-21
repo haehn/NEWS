@@ -104,6 +104,33 @@ i{position:absolute;top:7px;right:10px;color:white;text-shadow:0 1px 4px black;f
 </style><main>"""
 
 
+def select_posts(posts, hidden):
+    from PIL import Image, ImageChops, ImageStat
+    def priority(uid):
+        post = posts[uid]
+        return post['source'] == 'mpsych', datetime.fromisoformat(post['date'])
+
+    selected = {}
+    thumbnails = []
+    for uid in sorted((i for i in posts if i not in hidden), key=priority, reverse=True):
+        path = OUT / (uid + '.jpg')
+        if not path.exists():
+            continue
+        try:
+            with Image.open(path) as photo:
+                thumb = photo.convert('RGB').resize((32, 32))
+        except OSError:
+            print('Unreadable picture:', path.name)
+            continue
+        # Allow minor differences from JPEG compression and resizing.
+        if any(sum(ImageStat.Stat(ImageChops.difference(thumb, old)).mean) < 3
+               for old in thumbnails):
+            continue
+        thumbnails.append(thumb)
+        selected[uid] = posts[uid]
+    return selected
+
+
 def render(posts):
     page = [STYLE]
     for uid,p in sorted(posts.items(),key=lambda item:datetime.fromisoformat(item[1]['date']),reverse=True):
@@ -131,6 +158,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('action',nargs='?',default='build',choices=['build','migrate','add','refresh','retry','hide','show','hidden'])
     parser.add_argument('fields',nargs='*')
+    parser.add_argument('--publish', action='store_true', help='Push visible feed to gh-pages')
     args = parser.parse_args()
     OUT.mkdir(exist_ok=True)
     posts = json.loads(DB.read_text(encoding='utf8')) if DB.exists() else {}
@@ -177,8 +205,11 @@ def main():
                 jobs.setdefault(OUT/(p['source']+'.jpg'),p['avatar'])
         with ThreadPoolExecutor(6) as pool:
             list(pool.map(download,jobs.items()))
-    visible = {uid:p for uid,p in posts.items() if uid not in hidden}
+    visible = select_posts(posts, hidden)
     render(visible)
+    if args.publish:
+        from pages import publish
+        publish(OUT)
     print(len(visible),'visible posts:',(OUT/'index.html').as_uri())
 
 

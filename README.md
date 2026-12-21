@@ -4,7 +4,13 @@ Generate a single-column HTML feed for Daniel Haehn and Machine Psychology at UM
 
 ## Quick start
 
-Run commands from this directory with Python 3.8 or newer. Building, adding posts and managing visibility use only the Python standard library. No API key is required.
+Run commands from this directory with Python 3.8 or newer. Install Pillow for image filtering and Selenium for browser refresh.
+
+    python3 -m venv .venv
+    source .venv/bin/activate
+    python3 -m pip install -r requirements.txt
+
+Reactivate the environment in new terminals with `source .venv/bin/activate`. No API key is required.
 
 If you already have your archive and images, run `python3 feed.py` and open `dist/index.html`. This rebuild works offline.
 
@@ -22,9 +28,15 @@ Use `mpsych` for the company. The JPEG is optional. Copy a link containing `acti
 
 ## Publish and back up
 
-Upload only `dist/` to your website and embed it with
+Run `python3 feed.py --publish` to publish the current archive. This uses Git access to origin and creates a dedicated gh-pages branch. It leaves main and your working branch alone. Only visible cards and their referenced pictures are included. Previously published files can remain in Git history.
 
-    <iframe src="/dist/index.html" title="LinkedIn posts" style="width:100%;height:700px;border:0"></iframe>
+After the first push, open [Pages settings](https://github.com/haehn/linkedin-post-viewer-short/settings/pages), choose **Deploy from a branch**, select **gh-pages** and **/ (root)**, and save. Embed the resulting site with
+
+    <iframe src="https://haehn.github.io/linkedin-post-viewer-short/" title="LinkedIn posts" style="width:100%;height:700px;border:0"></iframe>
+
+For future updates, run `python3 feed.py refresh --publish`. To review first, omit `--publish`, open dist/index.html, then run `python3 feed.py --publish`. Nothing runs on a schedule.
+
+Every build skips manually hidden posts and posts without a readable picture. Matching or nearly identical thumbnails favor mpsych, then the newest post. Different crops may still need manual hiding.
 
 Keep a private backup of `archive.json`, `hidden.json` (if present) and `dist/` together. Git ignores these files. Images can expire at the source. Keep `.feed-chrome/` private because it can contain an authenticated browser session.
 
@@ -36,7 +48,7 @@ Right-click a post in the generated feed and copy its link address. Run these co
     python3 feed.py hidden
     python3 feed.py show ACTIVITY_ID
 
-The middle command lists hidden IDs and excerpts. Hide and show rebuild the page immediately. Reload the local tab or upload the updated dist/index.html to your site. Keep hidden.json with your archive. Hiding removes the card from the HTML but leaves its image file accessible by direct URL.
+The middle command lists hidden IDs and excerpts. Hide and show rebuild the page immediately. Reload the local tab or run `python3 feed.py --publish`. Keep hidden.json with your archive. Hiding removes the card from the HTML but keeps the local image for restoration.
 
 ## Experimental browser refresh
 
