@@ -136,6 +136,11 @@ border-radius:50%;margin:0 auto 14px;background:white;object-fit:cover}
 p{white-space:pre-line;margin:14px 0 24px}
 footer{color:#777;font-size:14px}
 i{position:absolute;top:7px;right:10px;color:white;text-shadow:0 1px 4px black;font:20px system-ui}
+@media (max-height:550px){
+  .photo{max-height:48vh;object-fit:contain}
+  .avatar{margin-bottom:6px}
+  p{margin:6px 0 10px}
+}
 </style><main>"""
 
 
