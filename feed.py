@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 import re
 from shutil import copyfile
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / 'dist'
@@ -39,12 +39,18 @@ def add(posts, source, url, body, image=None):
 def refresh(posts):
     from selenium import webdriver
     from selenium.webdriver.support.ui import WebDriverWait
+    import os
     import time
+    # Ubuntu's Snap driver cannot launch the separately installed Google Chrome.
+    if Path('/snap/bin/chromium.chromedriver').exists() and Path('/usr/bin/google-chrome').exists():
+        os.environ.setdefault('SE_SKIP_DRIVER_IN_PATH', 'true')
     options = webdriver.ChromeOptions()
+    if os.environ.get('NEWS_HEADLESS') == '1':
+        options.add_argument('--headless=new')
     options.add_argument('--user-data-dir=' + str(ROOT/'.feed-chrome'))
     with webdriver.Chrome(options=options) as browser:
         for source, path in [('haehn','in/haehn/recent-activity/all/'),
-                             ('mpsych','company/mpsych/posts/?viewAsMember=true')]:
+                             ('mpsych','company/100647235/admin/page-posts/published/')]:
             print('Sign in if prompted. Waiting for', source)
             browser.get('https://www.linkedin.com/'+path)
             def read(driver):
@@ -57,15 +63,42 @@ def refresh(posts):
                   const image = card.querySelector('.update-components-image img, .feed-shared-image img, video');
                   rows.push([card.dataset.urn || card.dataset.id, body.innerText, image?.poster || image?.src || null]);
                 }
+                for(const card of document.querySelectorAll('main [componentkey^="update-card-focus"]')){
+                  const author = card.querySelector('a[href*="/in/"],a[href*="/company/"]');
+                  const body = card.querySelector('[data-testid="expandable-text-box"]');
+                  if(!author || !author.pathname.split('/').includes(actor) || !body ||
+                     /reposted this/i.test(card.innerText.slice(0,90))) continue;
+                  const link = card.querySelector('a[href*="urn:li:activity:"]');
+                  const urn = link?.href.match(/urn:li:activity:[0-9]+/)?.[0];
+                  if(!urn) continue;
+                  const image = card.querySelector('img[src*="feedshare"],img[src*="articleshare"],video[poster]');
+                  rows.push([urn,body.innerText,image?.poster || image?.src || null]);
+                }
                 return rows;
                 """, source)
-            rows = WebDriverWait(browser, 150).until(read)
+            from selenium.common.exceptions import TimeoutException
+            try:
+                rows = WebDriverWait(browser, 25).until(read)
+            except TimeoutException:
+                print('No readable posts yet. Finish signing in if needed. Retrying', source, flush=True)
+                if '/login' in browser.current_url or '/checkpoint' in browser.current_url or '/authwall' in browser.current_url:
+                    WebDriverWait(browser, 150).until(lambda d: d.get_cookie('li_at') is not None)
+                browser.get('https://www.linkedin.com/'+path)
+                try:
+                    rows = WebDriverWait(browser, 20).until(read)
+                except TimeoutException:
+                    raise SystemExit(f'Could not read posts for {source}. Nothing published. Check sign-in and page layout.')
+            print('Reading recent posts for', source, flush=True)
             for _ in range(3):
                 browser.execute_script('window.scrollBy(0,innerHeight*2)')
                 time.sleep(2)
                 rows.extend(read(browser))
+            print(source, len(set(row[0] for row in rows)), 'posts found', flush=True)
             for urn, body, image in rows:
-                if urn.split(':')[-1] not in posts and body.strip():
+                uid = urn.split(':')[-1]
+                if uid in posts and image and not (OUT / (uid + '.jpg')).exists():
+                    posts[uid]['image'] = image
+                if uid not in posts and body.strip():
                     add(posts, source, urn, body, image)
 
 
@@ -76,6 +109,8 @@ def download(pair):
     try:
         if not re.match(r'https://(?:www\.juicer\.io|media\.licdn\.com)/',url):
             raise ValueError('unsupported host')
+        if url.startswith('https://media.licdn.com/'):
+            url = Request(url, headers={'User-Agent':'Mozilla/5.0', 'Referer':'https://www.linkedin.com/'})
         with urlopen(url,timeout=25) as response:
             if response.headers.get_content_type() not in ('image/jpeg','image/png','image/gif','image/webp'):
                 raise ValueError('unexpected content')

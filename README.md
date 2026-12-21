@@ -8,6 +8,7 @@ Run commands from this directory with Python 3.8 or newer. Install Pillow for im
 
     python3 -m venv .venv
     source .venv/bin/activate
+    python3 -m pip install --upgrade pip setuptools wheel
     python3 -m pip install -r requirements.txt
 
 Reactivate the environment in new terminals with `source .venv/bin/activate`. No API key is required.
@@ -30,11 +31,11 @@ Use `mpsych` for the company. The JPEG is optional. Copy a link containing `acti
 
 Run `python3 feed.py --publish` to publish the current archive. This uses Git access to origin and creates a dedicated gh-pages branch. It leaves main and your working branch alone. Only visible cards and their referenced pictures are included. Previously published files can remain in Git history.
 
-After the first push, open [Pages settings](https://github.com/haehn/linkedin-post-viewer-short/settings/pages), choose **Deploy from a branch**, select **gh-pages** and **/ (root)**, and save. Embed the resulting site with
+After the first push, open [Pages settings](https://github.com/haehn/NEWS/settings/pages), choose **Deploy from a branch**, select **gh-pages** and **/ (root)**, and save. Embed the resulting site with
 
-    <iframe src="https://haehn.github.io/linkedin-post-viewer-short/" title="LinkedIn posts" style="width:100%;height:700px;border:0"></iframe>
+    <iframe src="https://haehn.github.io/NEWS/" title="LinkedIn posts" style="width:100%;height:700px;border:0"></iframe>
 
-For future updates, run `python3 feed.py refresh --publish`. To review first, omit `--publish`, open dist/index.html, then run `python3 feed.py --publish`. Nothing runs on a schedule.
+For future updates, run `./update.sh`. It uses the project virtual environment directly, so activation is optional. To review first, run `.venv/bin/python feed.py refresh`, open dist/index.html, then run `python3 feed.py --publish`. Nothing runs on a schedule.
 
 Every build skips manually hidden posts and posts without a readable picture. Matching or nearly identical thumbnails favor mpsych, then the newest post. Different crops may still need manual hiding.
 
@@ -55,6 +56,7 @@ The middle command lists hidden IDs and excerpts. Hide and show rebuild the page
 With Chrome installed, run these commands in a terminal.
 
     python3 -m venv .venv
+    .venv/bin/python -m pip install --upgrade pip setuptools wheel
     .venv/bin/python -m pip install -r requirements.txt
     .venv/bin/python feed.py refresh
 
